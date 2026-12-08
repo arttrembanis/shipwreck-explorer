@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shipwreck Explorer CIC</title>
+<meta name="claude:search" content="Interactive shipwreck population explorer with a naval command center look. Enter low, nominal and high values for each model parameter and an anchor (ships built, loss events or documented wrecks) to compute nested populations B, A, X, L, E, D, F, K as deterministic marginal bounds. Includes a Monte Carlo mode with a distribution per parameter. Similar to a Drake-equation style calculator.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#e8eef0;--panel:#f6f9fa;--line:#7fa3ad;--fg:#12343a;--dim:#4a6c73;--acc:#0b6e8a;--ok:#0a7a4a;--warn:#a85a00;--bad:#b3261e;--band:rgba(11,110,138,.22);--inp:#fff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#03080d;--panel:#07131c;--line:#1b4a5c;--fg:#a8f0d0;--dim:#5f9a8c;--acc:#4fd1ff;--ok:#5dff9d;--warn:#ffb347;--bad:#ff6b5e;--band:rgba(79,209,255,.18);--inp:#020a10}}
+:root[data-theme="dark"]{--bg:#03080d;--panel:#07131c;--line:#1b4a5c;--fg:#a8f0d0;--dim:#5f9a8c;--acc:#4fd1ff;--ok:#5dff9d;--warn:#ffb347;--bad:#ff6b5e;--band:rgba(79,209,255,.18);--inp:#020a10}
+html{height:auto;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.45 ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace;
+background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:48px 48px;background-blend-mode:soft-light}
+.wrap{max-width:1180px;margin:0 auto;padding:12px}
+header{display:flex;gap:14px;align-items:center;border:1px solid var(--line);background:var(--panel);padding:10px 14px;position:relative}
+header h1{margin:0;font-size:clamp(14px,2.6vw,20px);letter-spacing:.16em;text-transform:uppercase}
+header small{display:block;color:var(--dim);letter-spacing:.08em;font-size:11px}
+.radar{flex:none;width:64px;height:64px}
+.sweep{transform-origin:32px 32px;animation:spin 4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sweep{animation:none}}
+.lights{margin-left:auto;text-align:right;font-size:11px;letter-spacing:.1em}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:6px;box-shadow:0 0 8px var(--ok)}
+.dot.bad{background:var(--bad);box-shadow:0 0 8px var(--bad)}
+.panel{border:1px solid var(--line);background:var(--panel);margin-top:12px;padding:12px;position:relative}
+.panel>h2{margin:-12px -12px 10px;padding:5px 12px;font-size:11px;letter-spacing:.2em;text-transform:uppercase;background:color-mix(in srgb,var(--line) 35%,transparent);border-bottom:1px solid var(--line);color:var(--acc)}
+.panel::before,.panel::after{content:"";position:absolute;width:10px;height:10px;border:2px solid var(--acc)}
+.panel::before{left:-2px;top:-2px;border-right:0;border-bottom:0}.panel::after{right:-2px;bottom:-2px;border-left:0;border-top:0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{display:flex;flex-direction:column;gap:3px;font-size:11px;letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+input,select,textarea,button{font:inherit;color:var(--fg);background:var(--inp);border:1px solid var(--line);padding:5px 7px;border-radius:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:0}
+input.n{width:112px;text-align:right}
+button{cursor:pointer;text-transform:uppercase;letter-spacing:.1em;font-size:11px;color:var(--acc);border-color:var(--acc)}
+button:hover{background:var(--acc);color:var(--bg)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);text-align:left;border-bottom:1px solid var(--line);padding:4px 6px}
+td{padding:3px 6px;border-bottom:1px dashed color-mix(in srgb,var(--line) 50%,transparent);white-space:nowrap}
+td.r{text-align:right;font-variant-numeric:tabular-nums}
+td input.n{width:92px}td input.t{width:100%;min-width:200px}
+.stage{color:var(--acc);font-weight:700}
+.nom{color:var(--ok);font-weight:700}
+.grid{display:grid;grid-template-columns:3fr 2fr;gap:12px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}header{flex-wrap:wrap}.lights{margin-left:0;text-align:left}}
+svg.chart{width:100%;height:auto;display:block}
+.alert{display:none;margin-top:12px;border:1px solid var(--bad);color:var(--bad);padding:8px 12px;background:color-mix(in srgb,var(--bad) 10%,var(--panel))}
+.alert.on{display:block}
+textarea{width:100%;min-height:120px;resize:vertical;box-sizing:border-box}
+.note{color:var(--dim);font-size:11px;margin:8px 0 0}
+.sel{width:104px}.mcrow{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.hist-note{color:var(--dim);font-size:11px;margin:6px 0 0}
+.log div{padding:1px 0}.p{color:var(--ok)}.f{color:var(--bad)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <svg class="radar" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="var(--acc)" stroke-width="1"><circle cx="32" cy="32" r="30"/><circle cx="32" cy="32" r="20" opacity=".6"/><circle cx="32" cy="32" r="10" opacity=".4"/><path d="M2 32h60M32 2v60" opacity=".4"/></g><g class="sweep"><path d="M32 32L32 2A30 30 0 0 1 58 17Z" fill="var(--acc)" opacity=".28"/><path d="M32 32V2" stroke="var(--ok)" stroke-width="1.5"/></g><circle cx="44" cy="22" r="2" fill="var(--warn)"/><circle cx="21" cy="40" r="1.6" fill="var(--warn)"/></svg>
+ <div><h1>Shipwreck Population Explorer</h1><small>Combat information center · B › A › X › L › E › D › F › K · illustrative scenario — 3,000,000 and 94,000 are unverified starting assumptions</small></div>
+ <div class="lights"><div><span class="dot" id="chk"></span><span id="chkt">SYS CHECK …</span></div><button id="theme" style="margin-top:6px">Day / night watch</button></div>
+</header>
+<div class="alert" id="alert" role="alert"></div>
+
+<section class="panel"><h2>Mission control · model mode &amp; anchor</h2>
+<div class="row">
+ <label>Model mode<select id="mode"><option value="forward">Forward from B</option><option value="centered">Centered on L</option><option value="inverse">Inverse from K</option></select></label>
+ <label>Anchor low<input class="n" id="a0" inputmode="decimal"></label>
+ <label>Anchor nominal<input class="n" id="a1" inputmode="decimal"></label>
+ <label>Anchor high<input class="n" id="a2" inputmode="decimal"></label>
+ <label>Anchor distribution<select class="sel" id="ad"><option>fixed</option><option>uniform</option><option>triangular</option><option>pert</option><option>normal</option><option>lognormal</option></select></label>
+ <label style="flex:1;min-width:200px">Anchor provenance / scope<input id="ap" style="width:100%;box-sizing:border-box"></label>
+ <label style="flex-direction:row;align-items:center;gap:6px"><input type="checkbox" id="log" checked>Log scale</label>
+</div>
+<div class="row" style="margin-top:10px"><button id="reset">Reset defaults</button><button id="rel">Restore ±15% bounds</button></div>
+</section>
+
+<section class="panel"><h2>Parameter inputs · low / nominal / high uncertainty</h2>
+<div class="scroll"><table><thead><tr><th>Param</th><th>Meaning</th><th>Low</th><th>Nominal</th><th>High</th><th>MC distribution</th><th>Provenance / scope / rationale</th></tr></thead><tbody id="ptb"></tbody></table></div>
+<p class="note">Probabilities (P_A, P_L, P_S, P_D, P_F, P_K) must lie in [0,1]; V is mean exposure per active vessel. Require low ≤ nominal ≤ high. Edits apply on Enter or when leaving a field; invalid edits are rejected and reverted.</p>
+</section>
+
+<section class="panel" id="mcp"><h2>Monte Carlo · probabilistic complement to the deterministic bounds</h2>
+<div class="mcrow">
+ <label>Samples<input class="n" id="mcn" value="20000" inputmode="numeric"></label>
+ <label>Seed<input class="n" id="mcs" value="12345" inputmode="numeric"></label>
+ <label>Normal / lognormal k (bounds = ± k σ)<input class="n" id="mck" value="1.96" inputmode="decimal"></label>
+ <label>Set all distributions<select class="sel" id="sall"><option>fixed</option><option>uniform</option><option>triangular</option><option selected>pert</option><option>normal</option><option>lognormal</option></select></label>
+ <button id="sallb">Apply to all</button>
+ <button id="runmc">Run Monte Carlo</button><button id="clrmc">Clear</button>
+ <label>Histogram stage<select class="sel" id="hst" style="width:70px"><option>B</option><option>A</option><option>X</option><option>L</option><option>E</option><option>D</option><option>F</option><option selected>K</option></select></label>
+</div>
+<p class="note">Each draw is one joint scenario: every parameter is sampled from its own distribution over [low, high] and the stages are propagated with the same forward and backward rules as the deterministic model. pert and triangular peak at the nominal; normal and lognormal are centered on the nominal (median for lognormal) with the low and high bounds at ± k standard deviations, truncated to [low, high]; fixed holds the nominal. Percentile bands describe the chosen distributions and are not confidence intervals.</p>
+<div id="hist"></div><p class="hist-note" id="hnote"></p>
+</section>
+
+<div class="grid">
+<section class="panel"><h2>Tactical plot · nested populations</h2><div id="plot"></div>
+<p class="note">Shaded band = deterministic low–high marginal bounds (not confidence intervals). X (exposure units) is omitted from the plot; see the table.</p></section>
+<section class="panel"><h2>Population readout</h2><div class="scroll"><table><thead><tr><th>Stg</th><th>Definition</th><th>Low</th><th>Nominal</th><th>High</th><th>MC 2.5%</th><th>MC median</th><th>MC 97.5%</th></tr></thead><tbody id="rtb"></tbody></table></div>
+<p class="note" id="stat"></p></section>
+</div>
+
+<section class="panel"><h2>Data console · scenario JSON / results CSV (full precision)</h2>
+<div class="row"><button id="exj">Export scenario JSON</button><button id="ldj">Load scenario JSON</button><button id="exc">Export results CSV</button><span id="cmsg" class="note" style="margin:0"></span></div>
+<textarea id="io" spellcheck="false" aria-label="Scenario or results text" style="margin-top:8px"></textarea>
+<p class="note">Downloads are not available on a hosted page: copy the text out, or paste a saved scenario here and press Load.</p></section>
+
+<section class="panel"><h2>Systems check · MATLAB equivalence suite</h2><div class="log" id="log2"></div>
+<p class="note">Re-runs the logic of testComputeShipwreck.m (centered, inverse, forward-zero, invalid, schema, all 256 corners × 3 modes, round trip) plus the nominal/bounds values exported by the MATLAB app (tes01.csv), tolerance 1e-12, and Monte Carlo checks: fixed draws, bounds containment, and analytic means.</p></section>
+</div>
+
+<script id="model">
+const PN=["P_A","V","P_L","P_S","P_D","P_F","P_K"],ST=["B","A","X","L","E","D","F","K"],
+DEF=["Ships built","Active vessels","Cumulative exposure","Loss events","Extant wrecks","Detectable wrecks","Found wrecks","Documented wrecks"],
+UN=["vessels","vessels","exposure units","events","wrecks","wrecks","wrecks","wrecks"],
+MEAN=["Active-service fraction","Mean exposure per active vessel","Loss per exposure unit","Preservation fraction","Detectability fraction","Discovery fraction","Documentation fraction"],
+PROB=[0,2,3,4,5,6],MODES={forward:1,centered:4,inverse:8};
+function err(id,m){const e=new Error(m);e.id=id;return e}
+function defaultScenario(){const n=[.85,20,.015,.4,.6,.5,.8],p=n.map(v=>[v*.85,v,v*1.15]);PROB.forEach(i=>p[i][2]=Math.min(1,p[i][2]));
+return{schemaVersion:1,mode:"centered",anchor:[3e6,3e6,3e6],anchorProvenance:"Illustrative starting assumption; source verification pending",parameterNames:PN.slice(),parameters:p,provenance:Array(7).fill("Illustrative; replace with citation, scope and rationale")}}
+function relBounds(p,f=.15){const q=p.map(r=>[r[1]*(1-f),r[1],r[1]*(1+f)]);PROB.forEach(i=>q[i][2]=Math.min(1,q[i][2]));return q}
+function modeAnchor(m){const n={forward:3e6/(.85*20*.015),centered:3e6,inverse:94000}[m];return[n,n,n]}
+function computeShipwreck(s){
+if(s.schemaVersion!==1)throw err("Shipwreck:Schema","Unsupported scenario schema version; expected 1.");
+if(JSON.stringify(s.parameterNames)!==JSON.stringify(PN))throw err("Shipwreck:Schema","Parameter order must be P_A,V,P_L,P_S,P_D,P_F,P_K.");
+const p=s.parameters,an=s.anchor,ok=v=>typeof v==="number"&&isFinite(v)&&v>=0;
+if(!Array.isArray(p)||p.length!==7||p.some(r=>!Array.isArray(r)||r.length!==3||!r.every(ok))||!Array.isArray(an)||an.length!==3||!an.every(ok))throw err("Shipwreck:Schema","Parameters and anchor must be finite, nonnegative numbers (7×3 and 1×3).");
+if(p.some(r=>r[0]>r[1]||r[1]>r[2])||an[1]<an[0]||an[2]<an[1])throw err("Shipwreck:Order","Require low <= nominal <= high for every input.");
+if(PROB.some(i=>p[i].some(v=>v>1)))throw err("Shipwreck:Probability","Probabilities must be between zero and one.");
+const a=MODES[s.mode];if(!a)throw err("Shipwreck:Mode","Unknown model mode.");
+for(let i=0;i<a-1;i++)if(p[i][0]<=0)throw err("Shipwreck:ZeroDivision","Backward inference requires strictly positive lower bounds for every divisor.");
+const y=Array.from({length:8},()=>[0,0,0]);y[a-1]=an.slice();
+for(let i=a;i<8;i++)for(let c=0;c<3;c++)y[i][c]=y[i-1][c]*p[i-1][c];
+for(let i=a-1;i>=1;i--)for(let c=0;c<3;c++)y[i-1][c]=y[i][c]/p[i-1][2-c];
+if(y.some(r=>r.some(v=>!isFinite(v))))throw err("Shipwreck:Overflow","Inputs produce nonfinite outputs; reduce their magnitude.");
+return{values:y,anchorIndex:a}}
+
+const DISTS=["fixed","uniform","triangular","pert","normal","lognormal"],PCT=[2.5,5,25,50,75,95,97.5];
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(u===0)u=r();const v=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function gammaS(a,r){if(a<1)return gammaS(a+1,r)*Math.pow(r(),1/a);const d=a-1/3,c=1/Math.sqrt(9*d);for(;;){let x,v;do{x=gauss(r);v=1+c*x}while(v<=0);v=v*v*v;const u=r();if(u<1-.0331*x*x*x*x||Math.log(u)<.5*x*x+d*(1-v+Math.log(v)))return d*v}}
+function drawOne(dist,lo,nom,hi,r,k){
+if(dist==="fixed"||hi===lo)return nom;
+if(dist==="uniform")return lo+(hi-lo)*r();
+if(dist==="triangular"){const F=(nom-lo)/(hi-lo),u=r();return u<F?lo+Math.sqrt(u*(hi-lo)*(nom-lo)):hi-Math.sqrt((1-u)*(hi-lo)*(hi-nom))}
+if(dist==="pert"){const a=1+4*(nom-lo)/(hi-lo),b=1+4*(hi-nom)/(hi-lo),g1=gammaS(a,r),g2=gammaS(b,r);return lo+(hi-lo)*g1/(g1+g2)}
+if(dist==="normal"){const sd=(hi-lo)/(2*k);let x;for(let t=0;t<100;t++){x=nom+sd*gauss(r);if(x>=lo&&x<=hi)return x}return Math.min(hi,Math.max(lo,x))}
+if(dist==="lognormal"){if(lo<=0)throw err("Shipwreck:Dist","Lognormal needs a strictly positive lower bound.");const sd=(Math.log(hi)-Math.log(lo))/(2*k),m=Math.log(nom);let x;for(let t=0;t<100;t++){x=Math.exp(m+sd*gauss(r));if(x>=lo&&x<=hi)return x}return Math.min(hi,Math.max(lo,x))}
+throw err("Shipwreck:Dist","Unknown distribution "+dist+".")}
+function pctile(sorted,p){const i=p/100*(sorted.length-1),a=Math.floor(i),b=Math.ceil(i);return sorted[a]+(sorted[b]-sorted[a])*(i-a)}
+function monteCarlo(s,dists,n,seed,k){
+const det=computeShipwreck(s).values;
+if(!(n>=2&&n<=500000))throw new Error("Samples must be between 2 and 500,000.");
+if(!(k>0))throw new Error("k must be positive.");
+const r=mulberry32(seed>>>0),a=MODES[s.mode],p=s.parameters,y=Array.from({length:8},()=>new Float64Array(n)),d=new Array(7);
+for(let j=0;j<n;j++){
+ for(let i=0;i<7;i++)d[i]=drawOne(dists[i],p[i][0],p[i][1],p[i][2],r,k);
+ y[a-1][j]=drawOne(dists[7],s.anchor[0],s.anchor[1],s.anchor[2],r,k);
+ for(let i=a;i<8;i++)y[i][j]=y[i-1][j]*d[i-1];
+ for(let i=a-1;i>=1;i--)y[i-1][j]=y[i][j]/d[i-1]}
+const sum={};
+for(let i=0;i<8;i++){let m=0;const row=y[i];for(let j=0;j<n;j++)m+=row[j];m/=n;
+ if(!isFinite(m))throw err("Shipwreck:Overflow","Draws produced nonfinite values (a divisor sampled as 0). Raise the lower bounds.");
+ let v=0;for(let j=0;j<n;j++)v+=(row[j]-m)*(row[j]-m);
+ const so=Float64Array.from(row).sort(),o={mean:m,sd:Math.sqrt(v/(n-1))};PCT.forEach(q=>o["p"+q]=pctile(so,q));sum[ST[i]]=o}
+return{samples:y,summary:sum,det,n,seed}}
+</script>
+<script>
+const $=id=>document.getElementById(id);let S=defaultScenario(),R=computeShipwreck(S),MC=null;
+const fmt=x=>x===0?"0":(Math.abs(x)>=1e15||Math.abs(x)<1e-3)?x.toExponential(6):x.toLocaleString("en-US",{maximumFractionDigits:Math.abs(x)<100?5:2});
+const sh=v=>v>=1e9?+(v/1e9).toPrecision(3)+"G":v>=1e6?+(v/1e6).toPrecision(3)+"M":v>=1e3?+(v/1e3).toPrecision(3)+"k":+v.toPrecision(3)+"";
+const num=(t,l)=>{const v=Number(String(t).trim());if(String(t).trim()===""||!isFinite(v))throw new Error("Enter a finite number for "+l+".");return v};
+$("ptb").innerHTML=PN.map((n,i)=>`<tr><td class="stage">${n}</td><td>${MEAN[i]}</td>${[0,1,2].map(c=>`<td><input class="n" data-p="${i},${c}" inputmode="decimal" aria-label="${n} ${["low","nominal","high"][c]}"></td>`).join("")}<td><select class="sel" data-d="${i}" aria-label="${n} distribution">${DISTS.map(d=>`<option${d==="pert"?" selected":""}>${d}</option>`).join("")}</select></td><td><input class="t" data-v="${i}" aria-label="${n} provenance"></td></tr>`).join("");
+function sync(){$("mode").value=S.mode;[0,1,2].forEach(c=>$("a"+c).value=S.anchor[c]);$("ap").value=S.anchorProvenance;
+document.querySelectorAll("[data-p]").forEach(e=>{const[i,c]=e.dataset.p.split(",");e.value=S.parameters[i][c]});
+document.querySelectorAll("[data-v]").forEach(e=>e.value=S.provenance[e.dataset.v])}
+const getDists=()=>[...document.querySelectorAll("[data-d]")].map(e=>e.value).concat($("ad").value);
+const setDists=a=>{if(!Array.isArray(a)||a.length!==8)return;document.querySelectorAll("[data-d]").forEach((e,i)=>{if(DISTS.includes(a[i]))e.value=a[i]});if(DISTS.includes(a[7]))$("ad").value=a[7]};
+function alertMsg(m){const a=$("alert");a.textContent=m?"⚠ INVALID SCENARIO — "+m:"";a.classList.toggle("on",!!m)}
+function commit(s){try{R=computeShipwreck(s);S=s;MC=null;alertMsg("")}catch(e){alertMsg(e.message)}sync();refresh()}
+function read(){const s=structuredClone(S);s.mode=$("mode").value;s.anchor=[0,1,2].map(c=>num($("a"+c).value,"anchor "+["low","nominal","high"][c]));s.anchorProvenance=$("ap").value;
+document.querySelectorAll("[data-p]").forEach(e=>{const[i,c]=e.dataset.p.split(",");s.parameters[i][c]=num(e.value,PN[i])});
+document.querySelectorAll("[data-v]").forEach(e=>s.provenance[e.dataset.v]=e.value);return s}
+function plot(){let lg=$("log").checked;const V=R.values;if(V.some(r=>r.some(v=>v<=0)))lg=false;$("log").checked=lg;
+const idx=[0,1,3,4,5,6,7],W=760,H=330,L=62,Rr=16,T=16,B=40,Y=idx.map(i=>V[i]);let lo=Math.min(...Y.flat()),hi=Math.max(...Y.flat()),f,ticks=[];
+if(lg){let a=Math.floor(Math.log10(lo)),b=Math.ceil(Math.log10(hi));if(a===b)b++;for(let k=a;k<=b;k++)ticks.push(10**k);f=v=>T+(H-T-B)*(1-(Math.log10(v)-a)/(b-a))}
+else{const m=hi||1,st=10**Math.floor(Math.log10(m)),mx=Math.ceil(m/st*2)/2*st;for(let k=0;k<=5;k++)ticks.push(mx*k/5);f=v=>T+(H-T-B)*(1-v/mx)}
+const X=k=>L+(k+.3)/6.6*(W-L-Rr),bx=Y.map((r,k)=>X(k)+","+f(r[2])).concat(Y.map((r,k)=>X(k)+","+f(r[0])).reverse()).join(" ");
+let g=ticks.map(t=>`<line x1="${L}" x2="${W-Rr}" y1="${f(t)}" y2="${f(t)}" stroke="var(--line)" stroke-opacity=".5" stroke-dasharray="2 4"/><text x="${L-6}" y="${f(t)+4}" text-anchor="end" font-size="11" fill="var(--dim)">${sh(t)}</text>`).join("");
+g+=`<polygon points="${bx}" fill="var(--band)" stroke="var(--acc)" stroke-opacity=".5"/>`;
+if(MC){const q=key=>idx.map(i=>MC.summary[ST[i]][key]),band=(a,b)=>q(a).map((v,k)=>X(k)+","+f(v)).concat(q(b).map((v,k)=>X(k)+","+f(v)).reverse()).join(" ");
+g+=`<polygon points="${band("p5","p95")}" fill="var(--warn)" fill-opacity=".25"/><polygon points="${band("p25","p75")}" fill="var(--warn)" fill-opacity=".4"/><polyline fill="none" stroke="var(--warn)" stroke-width="1.8" stroke-dasharray="5 3" points="${q("p50").map((v,k)=>X(k)+","+f(v)).join(" ")}"/>`}
+g+=`<polyline fill="none" stroke="var(--ok)" stroke-width="2.5" points="${Y.map((r,k)=>X(k)+","+f(r[1])).join(" ")}"/>`;
+g+=Y.map((r,k)=>`<circle cx="${X(k)}" cy="${f(r[1])}" r="4.5" fill="var(--ok)"><title>${ST[idx[k]]}: ${fmt(r[0])} / ${fmt(r[1])} / ${fmt(r[2])}</title></circle><text x="${X(k)}" y="${H-B+18}" text-anchor="middle" font-size="13" font-weight="700" fill="var(--acc)">${ST[idx[k]]}</text>`).join("");
+$("plot").innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Population bounds by stage"><rect x="${L}" y="${T}" width="${W-L-Rr}" height="${H-T-B}" fill="none" stroke="var(--line)"/>${g}<text x="${(L+W)/2}" y="${H-4}" text-anchor="middle" font-size="11" fill="var(--dim)">Ordered model stages (X exposure shown in table) · ${lg?"log":"linear"} scale${MC?" · amber = Monte Carlo 5–95% and 25–75% bands, dashed median":""}</text></svg>`;hist()}
+function hist(){const el=$("hist");if(!MC){el.innerHTML="";$("hnote").textContent="Run Monte Carlo to see the distribution of any stage.";return}
+const st=$("hst").value,i=ST.indexOf(st),y=MC.samples[i],S2=MC.summary[st],W=760,H=210,L=62,Rr=16,T=14,B=34,nb=50;let lo=Infinity,hi=-Infinity;for(let j=0;j<y.length;j++){if(y[j]<lo)lo=y[j];if(y[j]>hi)hi=y[j]}if(hi===lo){hi=lo+1}
+const c=new Array(nb).fill(0);for(let j=0;j<y.length;j++)c[Math.min(nb-1,Math.floor((y[j]-lo)/(hi-lo)*nb))]++;const mx=Math.max(...c),X=v=>L+(v-lo)/(hi-lo)*(W-L-Rr),Yf=v=>T+(H-T-B)*(1-v/mx),bw=(W-L-Rr)/nb;
+let g=c.map((v,k)=>`<rect x="${L+k*bw+.5}" y="${Yf(v)}" width="${bw-1}" height="${Math.max(0,H-B-Yf(v))}" fill="var(--warn)" fill-opacity=".75"/>`).join("");
+const vl=(v,col,dash,lab)=>`<line x1="${X(v)}" x2="${X(v)}" y1="${T}" y2="${H-B}" stroke="${col}" stroke-width="1.6" ${dash?'stroke-dasharray="5 3"':""}><title>${lab}: ${fmt(v)}</title></line>`;
+g+=vl(S2.p50,"var(--ok)",0,"median")+vl(S2["p2.5"],"var(--acc)",1,"2.5%")+vl(S2["p97.5"],"var(--acc)",1,"97.5%");
+if(R.values[i][1]>=lo&&R.values[i][1]<=hi)g+=vl(R.values[i][1],"var(--fg)",1,"nominal");
+const ticks=[0,1,2,3,4].map(k=>lo+(hi-lo)*k/4).map(v=>`<text x="${X(v)}" y="${H-B+16}" text-anchor="middle" font-size="11" fill="var(--dim)">${sh(v)}</text>`).join("");
+el.innerHTML=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monte Carlo histogram of ${st}"><rect x="${L}" y="${T}" width="${W-L-Rr}" height="${H-T-B}" fill="none" stroke="var(--line)"/>${g}${ticks}<text x="${L-6}" y="${T+10}" text-anchor="end" font-size="11" fill="var(--dim)">${mx.toLocaleString("en-US")}</text><text x="${(L+W)/2}" y="${H-3}" text-anchor="middle" font-size="11" fill="var(--dim)">${st} · ${MC.n.toLocaleString("en-US")} draws · green = median, blue dashed = 2.5% / 97.5%, white dashed = nominal</text></svg>`;
+$("hnote").textContent=`${st}: mean ${fmt(S2.mean)}, sd ${fmt(S2.sd)}, median ${fmt(S2.p50)}, 95% interval ${fmt(S2["p2.5"])} to ${fmt(S2["p97.5"])}. Deterministic bounds ${fmt(R.values[i][0])} to ${fmt(R.values[i][2])}.`}
+function refresh(){$("rtb").innerHTML=R.values.map((r,i)=>`<tr${i===R.anchorIndex-1?' style="background:color-mix(in srgb,var(--acc) 12%,transparent)"':""}><td class="stage">${ST[i]}</td><td title="${UN[i]}">${DEF[i]}<br><span style="color:var(--dim);font-size:10px">${UN[i]}${i===R.anchorIndex-1?" · ANCHOR":""}</span></td><td class="r">${fmt(r[0])}</td><td class="r nom">${fmt(r[1])}</td><td class="r">${fmt(r[2])}</td>${MC?["p2.5","p50","p97.5"].map(k=>`<td class="r" style="color:var(--warn)">${fmt(MC.summary[ST[i]][k])}</td>`).join(""):"<td></td><td></td><td></td>"}</tr>`).join("");
+plot();$("stat").textContent="X = cumulative exposure, not vessels. Bounds are deterministic marginal extrema, not confidence intervals. Each stage may attain its bounds under different inputs."}
+document.querySelector(".wrap").addEventListener("change",e=>{if(e.target.closest("#io,#theme"))return;if(e.target.id==="log"){refresh();return}
+if(e.target.id==="hst"){hist();return}if(e.target.closest("#mcp"))return;if(e.target.matches("[data-d],#ad")){MC=null;refresh();return}
+try{const s=read();if(e.target.id==="mode"){s.anchor=modeAnchor(s.mode);s.anchorProvenance="Illustrative starting assumption; source verification pending"}commit(s)}catch(x){alertMsg(x.message);sync()}});
+$("sallb").onclick=()=>{const v=$("sall").value;document.querySelectorAll("[data-d]").forEach(e=>e.value=v);$("ad").value=v;MC=null;refresh()};
+$("runmc").onclick=()=>{try{const s=read();commit(s);if(S!==s)return;MC=monteCarlo(S,getDists(),Math.round(num($("mcn").value,"samples")),Math.round(num($("mcs").value,"seed")),num($("mck").value,"k"));alertMsg("")}catch(e){MC=null;alertMsg(e.message)}refresh()};
+$("clrmc").onclick=()=>{MC=null;refresh()};
+$("reset").onclick=()=>commit(defaultScenario());
+$("rel").onclick=()=>{const s=structuredClone(S);s.parameters=relBounds(s.parameters);commit(s)};
+$("theme").onclick=()=>{const d=document.documentElement,dk=d.dataset.theme?d.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;d.dataset.theme=dk?"light":"dark"};
+const q=v=>/[",\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+async function out(t,m){$("io").value=t;$("io").select();let c="";try{await navigator.clipboard.writeText(t);c=" Copied to clipboard."}catch(e){c=" Select and copy the text."}$("cmsg").textContent=m+c}
+$("exj").onclick=()=>out(JSON.stringify({...S,distributions:getDists()}),"Scenario JSON ready.");
+$("exc").onclick=()=>{const mcc=MC?",MC_mean,MC_sd,MC_P2.5,MC_P5,MC_P25,MC_P50,MC_P75,MC_P95,MC_P97.5":"",h="Stage,Definition,Unit,Low,Nominal,High,Mode,BoundsMeaning,AnchorProvenance"+mcc,bm="Deterministic marginal bounds, not confidence intervals";
+const a=R.values.map((r,i)=>[ST[i],DEF[i],UN[i],r[0],r[1],r[2],S.mode,bm,S.anchorProvenance].concat(MC?["mean","sd","p2.5","p5","p25","p50","p75","p95","p97.5"].map(k=>MC.summary[ST[i]][k]):[]).map(q).join(",")),
+b=PN.map((n,i)=>[n,...S.parameters[i],getDists()[i],S.provenance[i]].map(q).join(","));
+out([h,...a,"","Parameter,Low,Nominal,High,Distribution,Provenance",...b].join("\n"),"Results CSV (results block, then parameters block) ready.")};
+$("ldj").onclick=()=>{try{const s=JSON.parse($("io").value);s.parameterNames=[].concat(s.parameterNames||[]);s.anchor=[].concat(s.anchor||[]);
+if(!Array.isArray(s.provenance)||s.provenance.length!==7||typeof s.anchorProvenance!=="string")throw new Error("Scenario provenance fields are invalid.");setDists(s.distributions);commit(s);$("cmsg").textContent="Scenario loaded."}catch(e){alertMsg("Load failed: "+e.message)}};
+// ---- systems check (mirrors testComputeShipwreck.m) ----
+const REF=[[7735485.08743516,11764705.8823529,19156858.7540858],[7561436.67296787,1e7,13840830.449827],[173913043.478261,2e8,235294117.647059],[3e6,3e6,3e6],[1020000,1200000,1380000],[520200,720000,952200],[221085,360000,547515],[150337.8,288000,503713.8]];
+const near=(a,b,t=1e-12)=>Math.abs(a-b)<=t*Math.max(Math.abs(a),Math.abs(b)),nearA=(A,B,t)=>A.length===B.length&&A.every((v,i)=>near(v,B[i],t));
+const thr=(id,s)=>{try{computeShipwreck(s)}catch(e){return e.id===id}return false},cl=o=>structuredClone(o),cmp=(r,e)=>r.values.every((row,i)=>nearA(row,e[i],1e-13));
+const TESTS={
+"centered nominal / low / high":()=>{const s=defaultScenario(),v=computeShipwreck(s).values;return nearA(v.map(r=>r[1]),[3e6/(.015*20*.85),3e6/(.015*20),3e6/.015,3e6,1.2e6,7.2e5,3.6e5,2.88e5])&&near(v[0][0],3e6/(s.parameters[0][2]*s.parameters[1][2]*s.parameters[2][2]))&&near(v[0][2],3e6/(s.parameters[0][0]*s.parameters[1][0]*s.parameters[2][0]))},
+"inverse (K=94,000)":()=>{const s=defaultScenario();s.mode="inverse";s.anchor=[94e3,94e3,94e3];const v=computeShipwreck(s).values;return near(v[3][1],94e3/(.4*.6*.5*.8))&&near(v[3][1],979166.6666666666)&&near(v[0][0],94e3/s.parameters.reduce((a,r)=>a*r[2],1))&&near(v[0][2],94e3/s.parameters.reduce((a,r)=>a*r[0],1))},
+"forward with zero factor / centered rejects":()=>{const s=defaultScenario();s.mode="forward";s.anchor=[100,200,300];s.parameters[0]=[0,0,0];const v=computeShipwreck(s).values;const z=v.slice(1).every(r=>r.every(x=>x===0));s.mode="centered";return z&&thr("Shipwreck:ZeroDivision",s)},
+"invalid probability / order":()=>{let s=defaultScenario();s.parameters[0][2]=1.1;const a=thr("Shipwreck:Probability",s);s=defaultScenario();s.anchor=[3,2,4];return a&&thr("Shipwreck:Order",s)},
+"schema validation":()=>{const s=defaultScenario();computeShipwreck(s);s.schemaVersion=2;return thr("Shipwreck:Schema",s)},
+"all corners (2^7 × 2 anchors × 3 modes)":()=>{for(const m of["forward","centered","inverse"]){const s=defaultScenario();s.mode=m;s.anchor=[100,200,300];const r=computeShipwreck(s).values,mn=Array(8).fill(Infinity),mx=Array(8).fill(-Infinity);
+for(let k=0;k<128;k++){const q=cl(s);for(let i=0;i<7;i++){const v=s.parameters[i][2*((k>>i)&1)];q.parameters[i]=[v,v,v]}
+for(let a=0;a<2;a++){const x=s.anchor[2*a];q.anchor=[x,x,x];const z=computeShipwreck(q).values;z.forEach((row,i)=>{mn[i]=Math.min(mn[i],row[1]);mx[i]=Math.max(mx[i],row[1])})}}
+if(!nearA(r.map(x=>x[0]),mn)||!nearA(r.map(x=>x[2]),mx))return false}return true},
+"forward ↔ inverse round trip":()=>{const s=defaultScenario();s.parameters=s.parameters.map(r=>[r[1],r[1],r[1]]);s.mode="forward";s.anchor=[1e3,1e3,1e3];const r=computeShipwreck(s);s.mode="inverse";s.anchor=r.values[7].slice();return cmp(computeShipwreck(s),r.values)},
+"matches MATLAB export tes01.csv":()=>cmp(computeShipwreck(defaultScenario()),REF),
+"Monte Carlo: all-fixed equals nominal":()=>{const s=defaultScenario(),m=monteCarlo(s,Array(8).fill("fixed"),20,1,1.96),v=computeShipwreck(s).values;return v.every((row,i)=>m.samples[i].every(x=>near(x,row[1])))},
+"Monte Carlo: every draw inside deterministic bounds":()=>{for(const d of["uniform","triangular","pert","normal","lognormal"]){const s=defaultScenario(),m=monteCarlo(s,Array(8).fill(d),3000,5,1.96),v=computeShipwreck(s).values;if(!v.every((row,i)=>m.samples[i].every(x=>x>=row[0]*(1-1e-12)&&x<=row[2]*(1+1e-12))))return false}return true},
+"Monte Carlo: uniform mean of K matches analytic":()=>{const s=defaultScenario(),p=s.parameters,mu=i=>(p[i][0]+p[i][2])/2,m=monteCarlo(s,Array(7).fill("uniform").concat("fixed"),150000,3,1.96);return Math.abs(m.summary.K.mean/(3e6*mu(3)*mu(4)*mu(5)*mu(6))-1)<4e-3},
+"Monte Carlo: inverse-mode mean of B matches E[1/p] analytic":()=>{const s=defaultScenario();s.mode="inverse";s.anchor=[94e3,94e3,94e3];const p=s.parameters,iv=i=>Math.log(p[i][2]/p[i][0])/(p[i][2]-p[i][0]),m=monteCarlo(s,Array(7).fill("uniform").concat("fixed"),200000,5,1.96);let a=94e3;for(let i=0;i<7;i++)a*=iv(i);return Math.abs(m.summary.B.mean/a-1)<8e-3},
+"Monte Carlo: same seed reproduces draws":()=>{const s=defaultScenario(),a=monteCarlo(s,Array(8).fill("pert"),500,9,1.96),b=monteCarlo(s,Array(8).fill("pert"),500,9,1.96);return a.samples[7].every((x,i)=>x===b.samples[7][i])}};
+function checks(){let p=0,n=0,h="";for(const[k,f]of Object.entries(TESTS)){let ok=false;try{ok=f()}catch(e){}n++;p+=ok;h+=`<div class="${ok?"p":"f"}">${ok?"PASS":"FAIL"} · ${k}</div>`}
+$("log2").innerHTML=h;$("chk").className="dot"+(p===n?"":" bad");$("chkt").textContent=`SYS CHECK ${p}/${n} ${p===n?"NOMINAL":"FAULT"}`}
+sync();refresh();checks();
+</script>
+</body>
+</html>
